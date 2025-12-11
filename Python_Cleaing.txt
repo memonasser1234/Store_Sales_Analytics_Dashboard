@@ -1,126 +1,32 @@
 import pandas as pd
 import numpy as np
 
-def clean_power_station_data(file_path):
-    """
-    تنظيف بيانات ملف محطة الطاقة Excel
-    """
-    file_path="
-    # قراءة جميع الأوراق
-    equipment_df = pd.read_excel(file_path, sheet_name='ورقة1')
-    readings_df = pd.read_excel(file_path, sheet_name='Sheet1')
-    stations_df = pd.read_excel(file_path, sheet_name='Sheet2')
-    
-    # 1. تنظيف بيانات المعدات
-    print("🔧 تنظيف بيانات المعدات...")
-    
-    # التحقق من القيم الفارغة في الأعمدة المهمة
-    equipment_cleaned = equipment_df.copy()
-    equipment_cleaned['InstallationDate'] = pd.to_datetime(equipment_cleaned['InstallationDate'], errors='coerce')
-    
-    # إزالة المسافات الزائدة من النصوص
-    text_cols = ['Equipment_Name', 'Type', 'Manufacturer', 'Status']
-    for col in text_cols:
-        if col in equipment_cleaned.columns:
-            equipment_cleaned[col] = equipment_cleaned[col].str.strip()
-    
-    # 2. تنظيف بيانات القراءات
-    print("📊 تنظيف بيانات القراءات...")
-    
-    readings_cleaned = readings_df.copy()
-    
-    # تحويل التواريخ
-    readings_cleaned['Date'] = pd.to_datetime(readings_cleaned['Date'], errors='coerce')
-    
-    # استبدال القيم الفارغة في الأعمدة العددية
-    numeric_cols = ['Load', 'Voltage_kV', 'Temperature_C']
-    for col in numeric_cols:
-        if col in readings_cleaned.columns:
-            readings_cleaned[col] = pd.to_numeric(readings_cleaned[col], errors='coerce')
-    
-    # 3. تنظيف بيانات المحطات
-    print("🏭 تنظيف بيانات المحطات...")
-    
-    # Sheet2 بها أعمدة فارغة في البداية، لذا نعيد تسمية الأعمدة
-    stations_cleaned = stations_df.copy()
-    
-    # إعادة تسمية الأعمدة بناءً على الصف الأول الذي يحتوي على البيانات
-    stations_cleaned.columns = stations_cleaned.iloc[0] if len(stations_cleaned) > 0 else stations_cleaned.columns
-    
-    # إزالة الصف الأول إذا كان يحتوي على أسماء الأعمدة
-    if len(stations_cleaned) > 1:
-        stations_cleaned = stations_cleaned.iloc[1:].reset_index(drop=True)
-    
-    # تنظيف النصوص
-    text_cols_stations = ['Station_Name', 'Region', 'Voltage_Level', 'Status']
-    for col in text_cols_stations:
-        if col in stations_cleaned.columns:
-            stations_cleaned[col] = stations_cleaned[col].str.strip()
-    
-    # تحويل التواريخ
-    if 'Commission_Date' in stations_cleaned.columns:
-        stations_cleaned['Commission_Date'] = pd.to_datetime(
-            stations_cleaned['Commission_Date'], errors='coerce'
-        )
-    
-    # 4. إرجاع البيانات المنظفة
-    return {
-        'equipment': equipment_cleaned,
-        'readings': readings_cleaned,
-        'stations': stations_cleaned
-    }
 
-def save_cleaned_data(cleaned_data, output_path):
-    """
-    حفظ البيانات المنظفة إلى ملف Excel جديد
-    """
-    with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
-        cleaned_data['equipment'].to_excel(writer, sheet_name='المعدات_منظفة', index=False)
-        cleaned_data['readings'].to_excel(writer, sheet_name='القراءات_منظفة', index=False)
-        cleaned_data['stations'].to_excel(writer, sheet_name='المحطات_منظفة', index=False)
-    
-    print(f"✅ تم حفظ البيانات المنظفة في: {output_path}")
+# قراءة ملف Excel (تخطي الصفوف الفارغة في البداية)
+df = pd.read_excel('SUPERSTORE .xlsx', sheet_name='Sheet1', skiprows=3)
 
-def analyze_data_quality(cleaned_data):
-    """
-    تحليل جودة البيانات بعد التنظيف
-    """
-    print("\n📈 تحليل جودة البيانات:")
-    print("=" * 40)
-    
-    for sheet_name, df in cleaned_data.items():
-        print(f"\n📋 {sheet_name}:")
-        print(f"   عدد الصفوف: {len(df)}")
-        print(f"   عدد الأعمدة: {len(df.columns)}")
-        print(f"   القيم الفارغة:")
-        
-        missing_values = df.isnull().sum()
-        for col, missing in missing_values.items():
-            if missing > 0:
-                print(f"     - {col}: {missing} قيمة فارغة ({missing/len(df)*100:.1f}%)")
+# 1. حذف الصفوف المكررة
+df = df.drop_duplicates()
 
-# استخدام الكود
-if __name__ == "__main__":
-    # مسار الملف الأصلي
-    input_file = "محطة طاقة.xlsx"
-    
-    try:
-        # تنظيف البيانات
-        cleaned_data = clean_power_station_data(input_file)
-        
-        # تحليل جودة البيانات
-        analyze_data_quality(cleaned_data)
-        
-        # حفظ البيانات المنظفة
-        output_file = "محطة_طاقة_منظفة.xlsx"
-        save_cleaned_data(cleaned_data, output_file)
-        
-        # عرض عينة من البيانات المنظفة
-        print("\n👀 عينة من البيانات المنظفة:")
-        print("المعدات (5 صفوف أولى):")
-        print(cleaned_data['equipment'].head())
+# 2. معالجة القيم المفقودة (حذف الصفوف التي تحتوي على قيم مفقودة في الأعمدة الرئيسية)
+df = df.dropna(subset=['Order ID', 'Customer ID', 'Product ID'])
+
+# 3. تحويل أنواع البيانات
+df['Order Date'] = pd.to_datetime(df['Order Date'], errors='coerce')
+df['Ship Date'] = pd.to_datetime(df['Ship Date'], errors='coerce')
+
+# 4. إعادة تعيين فهرس البيانات بعد التنظيف
+df = df.reset_index(drop=True)
+
+# 5. حفظ البيانات المنظفة في ملف Excel جديد
+df.to_excel('SUPERSTORE_Cleaned.xlsx', index=False)
+
+print(f"✅ تم تنظيف البيانات بنجاح!")
+print(f"العدد النهائي للصفوف: {len(df)}")
+print(f"العدد النهائي للأعمدة: {len(df.columns)}")
         
     except FileNotFoundError:
         print(f"❌ لم يتم العثور على الملف: {input_file}")
     except Exception as e:
+
         print(f"❌ حدث خطأ: {e}")
